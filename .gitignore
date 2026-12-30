@@ -7,7 +7,12 @@ __pycache__/
 venv/
 
 # Personal recipient lists & generated batch outputs (keep examples/ tracked)
-empfaenger.csv
+empfaenger*.csv
+!empfaenger.example.csv
+bestellungen/
+klappkarte.toml
+fotos/
+out_klappkarte*/
 karten/
 karten_*/
 out/

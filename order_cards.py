@@ -1,14 +1,12 @@
 #!/usr/bin/env python
 """Example CLI demonstrating how to wire rendered cards into a print/ordering API.
 
+To order at Prodigi use prodigi_orders.py instead.
+
 Runs in --dry-run mode by default (prints the exact API payload / manifest
 without placing any order or charging anything).
 
 Examples:
-    # Inspect a Prodigi v5 order payload for the pre-rendered Wilhelm Tell card
-    .venv-pm/bin/python order_cards.py empfaenger.example.csv \\
-        --cards-dir examples --skip-missing --provider prodigi
-
     # Validate print specs for folded 20x10 cm cards (2362x1181 front, 2362x2362 inside @ 300 DPI)
     .venv-pm/bin/python order_cards.py empfaenger.example.csv \\
         --cards-dir examples --only "Wilhelm Tell" --provider print-lab
@@ -45,6 +43,8 @@ def assets_for_recipient(
     folder = cards_dir / folder_name
     front = folder / "vorderseite.jpg"
     inside = folder / "innenseite.jpg"
+    if (folder / "aussen.jpg").exists():  # klappkarte.py: flat sheets of all four panels
+        front, inside = folder / "aussen.jpg", folder / "innen.jpg"
     pdf = folder / "karte.pdf"
 
     front_url = inside_url = pdf_url = None
@@ -69,7 +69,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("csv", nargs="?", default="empfaenger.example.csv", help="semicolon-separated recipients CSV")
     p.add_argument("--cards-dir", default="examples", help="directory containing <Vorname>_<Nachname>/ folders")
-    p.add_argument("--provider", choices=sorted(PROVIDERS), default="prodigi")
+    p.add_argument("--provider", choices=sorted(PROVIDERS), default="gelato")
     p.add_argument("--copies", type=int, default=1, help="number of copies per recipient")
     p.add_argument("--only", help="process only rows matching name, folder slug, or city")
     p.add_argument(
