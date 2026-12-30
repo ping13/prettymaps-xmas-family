@@ -12,30 +12,35 @@ Generate print-ready, personalized Christmas cards centered on any recipient's h
   - **Front**: Illustrated teal winter night sky, personalized island map with golden home star, coordinates, snowy village foreground, and recipient greeting.
   - **Inside**: Cartographic border with real DMS coordinates, sleigh route, compass rose, snowy Alps, signpost with distance to the North Pole, and open space for a handwritten message.
   - **Generic city mode (`--stadt`)**: Render a recipient-free card centered on a city (e.g. *"Herzliche Grüsse aus Bern"*).
-- **Family photo Klappkarte (`klappkarte.py`)**: Landscape card with top fold: cover photo, collage, greeting text, and a personal map on the back.
-- **Batch rendering (`batch_cards.py`)**: Render individualized folded cards or A6 postcards for an entire CSV list in parallel and build a contact sheet (`uebersicht.jpg`).
+- **Family photo Klappkarte (`klappkarte.py`)**: Landscape card with top fold: cover photo, collage, greeting text with optional signatures, and a personal map on the back. Works with drawn placeholder images until yours are ready.
+- **3D view (`karte_3d.py`)**: An HTML page per Klappkarte to open, close and turn the card as it will be printed.
+- **Ordering at Prodigi (`prodigi_orders.py`)**: Quote, draft, submit and track the Klappkarten through the API, as one parcel to you or mailed to each recipient. Uses the free sandbox by default.
+- **Shortcuts (`Makefile`)**: The whole Klappkarte workflow from setup to order; `make help` lists everything.
+- **International addresses**: Recipients in Switzerland, Germany, other European countries and the US.
+- **Batch rendering (`batch_cards.py`)**: Render individualized folded cards, Klappkarten or A6 postcards for an entire CSV list in parallel and build a contact sheet (`uebersicht.jpg`).
 - **A6 postcard variant (`xmas_card.py`)**: Portrait A6 (`105 × 148 mm` + `3 mm` bleed) bauble-map postcard with print-ready front & back PDF/PNG.
 - **Extensible print-ordering layer (`ordering/`, `order_cards.py`)**: Dry-run-safe adapters showing where to connect print-on-demand APIs (**Gelato**; for **Prodigi** see `prodigi_orders.py`) or validate/export order manifests for photo print labs (`print-lab`).
 
 ## Setup
 
-Requires Python 3.10+ and internet access when rendering (to geocode addresses via Nominatim and fetch OpenStreetMap geometries via Overpass).
+Requires Python 3.11+ and internet access when rendering (to geocode addresses via Nominatim and fetch OpenStreetMap geometries via Overpass).
 
 ```bash
-cd prettymaps-xmas
+# Option A: using make and uv (macOS/Linux)
+make setup
 
-# Option A: using uv
+# Option B: using uv
 uv venv .venv-pm --python 3.12
 uv pip install --python .venv-pm/bin/python -r requirements.txt
 
-# Option B: using standard venv + pip
+# Option C: using standard venv + pip
 python3 -m venv .venv-pm
 .venv-pm/bin/pip install -r requirements.txt
 ```
 
 ## Usage
 
-`make help` lists shortcuts for the family photo card: `make setup`, `make init`, `make validate`, `make cards`, `make show`. `make cards` re-renders all cards when addresses, texts, images or settings change, and only the missing ones after a failed run. `make cards PLATZHALTER=1` uses the drawn snowman family instead of your images and writes to `karten_<year>_platzhalter/`.
+Sections 1-4 describe the map cards, sections 5 and 6 the family photo Klappkarte and how to order it.
 
 ### 1. Single folded card (20 × 10 cm landscape)
 
@@ -69,7 +74,7 @@ Optional per-row columns: `land` (defaults to `Schweiz`), `staat` (two-letter st
 See [`empfaenger.example.csv`](empfaenger.example.csv) for a ready-to-run Swiss sample list:
 
 ```csv
-vorname;nachname;strasse;plz;ort;land
+vorname;nachname;strasse;plz;ort;land;staat;gruss
 Wilhelm;Tell;Bundesplatz 2;3000;Bern;Schweiz
 Heidi;Meier;Bahnhofstrasse 1;8001;Zürich;Schweiz
 Globi;Vogel;Kapellplatz 1;6004;Luzern;Schweiz
@@ -118,8 +123,6 @@ cp empfaenger.example.csv empfaenger.csv
 
 *`make demo` renders this example from [`examples/klappkarte/`](examples/klappkarte/).*
 
-**3D view:** `make 3d` writes `karte_3d.html` into every card folder and opens a list of all cards (`karten_<year>/karten_3d.html`). Open and close the card with the slider, drag to turn it, scroll to zoom. The faces are cut from the print file, so a panel that would be printed upside down also looks wrong here. The pages work offline. `make demo` and `make card` write one too. They contain the recipient's name and map, so treat them like the cards.
-
 | Panel | Content | Source |
 | --- | --- | --- |
 | 1 front | full-bleed photo with "Weihnachten 2027" | `titelbild` |
@@ -128,30 +131,50 @@ cp empfaenger.example.csv empfaenger.csv
 | 4 back | map around the recipient's home | CSV row |
 
 ```bash
-# 1. Create the private config (gitignored), edit the texts, add the two images to fotos/
-cp klappkarte.example.toml klappkarte.toml
-
-# 2. Check one card (add --platzhalter to test without images)
-.venv-pm/bin/python klappkarte.py --name "Wilhelm Tell" --address "Bundesplatz 2, 3000 Bern, Schweiz"
-
-# 3. Render everybody, then check all maps in karten_2027/uebersicht.jpg
-.venv-pm/bin/python batch_cards.py empfaenger.csv --format klappkarte --out karten_2027
+make init      # 1. create empfaenger.csv, klappkarte.toml and fotos/ (all gitignored)
+               # 2. edit the addresses and texts, put the two images into fotos/
+make validate  # 3. check the address list
+make cards     # 4. render everybody into karten_<year>/
+make show      # 5. check all maps on one overview sheet
+make 3d        # 6. look at the finished cards in 3D
 ```
 
-- `--size 7x5` (default, 178 × 127 mm), `a5` or `a6`; `--bleed` in mm (default 4).
+`make cards` re-renders everything when addresses, texts, images or settings change, and only the missing cards after a failed run.
+
+| Setting | Effect |
+| --- | --- |
+| `PLATZHALTER=1` | drawn snowman family instead of your images, written to `karten_<year>_platzhalter/` |
+| `TEST=1` | second list `empfaenger_test.csv`, written to `karten_<year>_test/` |
+| `SIZE=7x5` | closed size: `7x5` (178 × 127 mm, the only size for Prodigi), `a5` or `a6` |
+| `BLEED=4` | bleed in mm |
+| `RADIUS=650` | metres from the home to the left and right edge of the map |
+
+For a single card: `make card NAME="Wilhelm Tell" ADDRESS="Bundesplatz 2, 3000 Bern, Schweiz"`, written to `out_klappkarte/`. Without `make`, use `klappkarte.py` and `batch_cards.py --format klappkarte` directly (`--help` shows the options; add `--force` after changing texts or images).
+
+#### 3D view
+
+![3D view of the example card, slightly open](examples/klappkarte/ansicht_3d.jpg)
+
+`make 3d` writes `karte_3d.html` into every card folder and opens a list of all cards (`karten_<year>/karten_3d.html`). Open and close the card with the slider, drag to turn it, scroll to zoom. `make card` and `make demo` write the page too.
+
+The faces are cut from the print file, so a panel that would be printed upside down also looks wrong here. Each page is a single file that works offline. It contains the recipient's name and map, so treat it like the card itself.
+
+#### Images and print files
+
 - Export the collage at 2102 × 1500 px (7x5). You get a warning if it would be cropped or prints below 200 dpi.
 - `karte.pdf` holds two flat sheets: outside (back upside down above the front) and inside (collage above text). Compare them with the printer's template; `--innen-drehen` rotates the inside sheet if the printer turns the sheet the other way.
 - Optional: `unterschriften` in the config adds scanned or photographed signatures in white above the names.
-- After changing texts or images, re-render with `--force`.
 
-**Which printer?** Every card is different, so it must be sold as a *single copy*:
+#### Which printer?
+
+Every card is different, so it must be sold as a *single copy*:
 
 - **Gelato** sells folded cards [only in packs of 10 with the same design](https://support.gelato.com/en/articles/8996275-is-it-possible-to-sell-individual-cards-or-variable-card-decks). It does not fit personal maps, only 10 or more identical cards.
-- **Prodigi** [fine art greetings cards](https://www.prodigi.com/products/cards-and-stationery/greetings-cards/fine-art-greetings-cards/) come as singles in 7x5", personalised inside and out, shipped worldwide. SKU `GLOBAL-GRE-MOH-7X5-DIR` is mailed from the UK straight to the recipient in an addressed envelope, `...-BLA` comes with a blank envelope. Each 7x5 card gets a `prodigi.jpg` in the layout of [their template](https://www.prodigi.com/download/templates/prodigi-greetings-card-landscape-7x5.psd): all four panels in one image, including the outside back. Upload it in their manual order form.
+- **Prodigi** [fine art greetings cards](https://www.prodigi.com/products/cards-and-stationery/greetings-cards/fine-art-greetings-cards/) come as singles in 7x5", personalised inside and out, shipped worldwide. SKU `GLOBAL-GRE-MOH-7X5-DIR` is mailed from the UK straight to the recipient in an addressed envelope, `...-BLA` comes with a blank envelope. Each 7x5 card gets a `prodigi.jpg` in the layout of [their template](https://www.prodigi.com/download/templates/prodigi-greetings-card-landscape-7x5.psd): all four panels in one image, including the outside back. `make draft` uploads it (see section 6).
 
 ### 6. Order the Klappkarten at Prodigi
 
-`prodigi_orders.py` orders one parcel with all cards and blank envelopes to your own address (`[absender]` in `klappkarte.toml`). With `DIREKT=1` Prodigi mails each card to its recipient instead; with one shipment per card that is several times more expensive (December 2026: about EUR 6.50-7.70 per card instead of EUR 1.50). Everything runs in Prodigi's sandbox (nothing printed or charged) until you add `LIVE=1`. Put the API keys into `.env` (gitignored):
+`prodigi_orders.py` orders one parcel with all cards and blank envelopes to your own address (`[absender]` in `klappkarte.toml`). With `DIREKT=1` Prodigi mails each card to its recipient instead; with one shipment per card that is several times more expensive (December 2026: about EUR 6.50-7.70 per card instead of EUR 1.50). Everything runs in Prodigi's sandbox (nothing printed or charged) until you add `LIVE=1`. Put the API keys into `.env` (gitignored). The sandbox key is in the [sandbox dashboard](https://sandbox-beta-dashboard.pwinty.com), the live key in the [normal dashboard](https://dashboard.prodigi.com) under Settings > Integrations > API:
 
 ```
 PRODIGI_SANDBOX_KEY=...
@@ -162,12 +185,14 @@ PRODIGI_LIVE_KEY=...
 make quote     # price; also try it with DIREKT=1
 make draft     # upload the cards, create drafts
 make submit    # submit the drafts; with LIVE=1 it asks for confirmation first
-make status
-make cancel
+make status    # state of all orders
+make cancel    # cancel what is not printed yet
 ```
 
+- Order one real card to yourself first: put your own address into `empfaenger_test.csv` and add `TEST=1 LIVE=1` to `make quote`, `draft` and `submit`.
+- In our quotes all cards were shipped from the UK, so import tax may be added on delivery outside the UK.
 - Mix both, e.g. direct mail for the US and the parcel for everybody else: `make draft DIREKT=1 LAND=US`, then `make draft`. Cards that are in the parcel are skipped by direct mail and vice versa. Use the same options for `submit`.
-- `TEST=1` uses `empfaenger_test.csv` and `karten_<year>_test/`, e.g. for one real card to yourself. `ONLY="Name"` limits any command to one recipient.
+- `ONLY="Name"` limits any command to one recipient.
 - Nobody is ordered twice: order IDs are stored in `bestellungen/` (do not delete it), and repeated commands skip finished orders.
 - If a card or address changes after `draft`, `submit` refuses until you run `draft` again.
 
@@ -217,9 +242,12 @@ To submit live (or sandbox) API calls, set `GELATO_API_KEY`, host the rendered a
 
 ```text
 prettymaps-xmas/
+├── Makefile                   # Shortcuts for the Klappkarte workflow (make help)
 ├── weihnachtskarte.py         # Folded 20x10 cm Christmas card generator
 ├── klappkarte.py              # Family photo card with personal map on the back
-├── klappkarte.example.toml    # Texts and image paths for klappkarte.py
+├── klappkarte.example.toml    # Texts, image paths and parcel address for klappkarte.py
+├── karte_3d.py                # 3D view of finished Klappkarten (HTML)
+├── karte_3d.template.html     # Page template for karte_3d.py
 ├── batch_cards.py             # Parallel CSV batch renderer (folded, A6 & Klappkarte) + validation + overview sheet
 ├── xmas_card.py               # A6 postcard generator + shared typography/map helpers
 ├── prodigi_orders.py          # Quote, draft, submit and track orders at Prodigi (sandbox by default)
@@ -230,7 +258,9 @@ prettymaps-xmas/
 │   └── providers.py           # Gelato and generic print-lab export adapters
 ├── empfaenger.example.csv     # Sample Swiss recipient list (6 fictional characters at Swiss landmarks)
 ├── examples/
-│   └── Wilhelm_Tell/          # Example rendered card (front, inside, preview)
+│   ├── Wilhelm_Tell/          # Example rendered card (front, inside, preview)
+│   └── klappkarte/            # Drawn example images, texts and previews for the Klappkarte
+├── tests/                     # Tests for ordering and the 3D view (make test)
 ├── fonts/                     # Bundled SIL OFL fonts (Cinzel, Cormorant Garamond, Great Vibes, Lato)
 ├── requirements.txt
 └── .gitignore
