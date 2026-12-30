@@ -67,6 +67,7 @@ init: ## create your private address list, config and fotos/ (never overwrites)
 .PHONY: demo validate layout card
 demo: $(READY) ## render the example card (drawn images, invented names)
 	$(PY) klappkarte.py --config examples/klappkarte/beispiel.toml $(LAYOUT) --out out_klappkarte_demo
+	$(PY) karte_3d.py out_klappkarte_demo
 
 validate: $(READY) $(CSV) ## check the address list, renders nothing
 	$(PY) batch_cards.py "$(CSV)" --validate-only
@@ -76,14 +77,19 @@ layout: $(READY) $(CONFIG) ## test the layout with the snowman family instead of
 
 card: $(READY) $(CONFIG) ## render one card: NAME="..." ADDRESS="street, zip town, country"
 	$(PY) klappkarte.py --config "$(CONFIG)" $(LAYOUT) $(DUMMY) --name "$(NAME)" --address "$(ADDRESS)" --out out_klappkarte
+	$(PY) karte_3d.py out_klappkarte
 
 ### Cards
-.PHONY: cards show FORCE
+.PHONY: cards show 3d FORCE
 cards: $(SHEET) ## render all missing or outdated cards (PLATZHALTER=1: snowman images)
 	@echo "All cards are up to date: $(SHEET)"
 
 show: $(SHEET) ## render if needed, then open the overview of all maps
 	open $(SHEET)
+
+3d: $(SHEET) ## write a 3D view (HTML) of each card as printed, then open the list
+	$(PY) karte_3d.py $(OUT) --index
+	open $(OUT)/karten_3d.html
 
 # Always runs, but batch_cards.py skips finished cards, so this only renders what is missing.
 # (Relying on file times is not safe here: macOS make 3.81 compares whole seconds only.)
@@ -134,7 +140,7 @@ a6: $(READY) $(CSV) ## A6 postcard with the map in a bauble
 
 ### Maintenance
 .PHONY: test clean
-test: $(READY) ## run the automated tests of the ordering script
+test: $(READY) ## run the automated tests
 	$(PY) -m unittest discover -s tests
 
 clean: ## delete the rendered cards in OUT and the test cards

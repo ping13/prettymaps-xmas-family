@@ -118,6 +118,8 @@ cp empfaenger.example.csv empfaenger.csv
 
 *`make demo` renders this example from [`examples/klappkarte/`](examples/klappkarte/).*
 
+**3D view:** `make 3d` writes `karte_3d.html` into every card folder and opens a list of all cards (`karten_<year>/karten_3d.html`). Open and close the card with the slider, drag to turn it, scroll to zoom. The faces are cut from the print file, so a panel that would be printed upside down also looks wrong here. The pages work offline. `make demo` and `make card` write one too. They contain the recipient's name and map, so treat them like the cards.
+
 | Panel | Content | Source |
 | --- | --- | --- |
 | 1 front | full-bleed photo with "Weihnachten 2027" | `titelbild` |

@@ -412,6 +412,7 @@ def save_card(shared: list[Image.Image], back: Image.Image, p: Panel, out: Path,
     opts = dict(quality=95, subsampling=0, dpi=(DPI, DPI), icc_profile=bytes(icc))
     # With a top fold the back lies above the front and upside down on the flat sheet.
     outside = sheet(back.rotate(180), front, p)
+    (out / "prodigi.jpg").unlink(missing_ok=True)  # never keep one from another size
     inside = sheet(collage, text, p)
     if (p.w_mm, p.h_mm) == SIZES["7x5"] and p.b >= PRODIGI_BLEED:
         prodigi_artwork(outside, inside, p).save(out / "prodigi.jpg", **opts)
