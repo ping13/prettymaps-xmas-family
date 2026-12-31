@@ -1,0 +1,56 @@
+# Template for the family photo card (klappkarte.py).
+# Copy to klappkarte.toml (gitignored) and edit. {jahr} and {folgejahr} are filled in.
+
+jahr = 2027
+farbe = "#B51518"
+
+# Image files, relative to this file (JPG, PNG or HEIC).
+[bilder]
+# Fills the whole front, about 4 mm are trimmed on each side. To choose what stays
+# in view (0-1 from left, 0-1 from top):
+#   titelbild = { datei = "fotos/titelbild.jpg", fokus = [0.5, 0.3] }
+titelbild = "fotos/titelbild.jpg"
+# Finished collage, export it at 178 x 127 mm = 2102 x 1500 px (or the same
+# proportions, larger is fine). Nothing is trimmed if the proportions match.
+collage = "fotos/collage.jpg"
+# Optional handwritten signatures, printed in white above the names. Dark pen on
+# white paper; a phone photo is fine. One file per person or one with all of them.
+# unterschriften = ["fotos/unterschrift1.jpg", "fotos/unterschrift2.jpg"]
+
+[texte]
+titel = "Weihnachten {jahr}"   # on the front; "" if it is already in the image
+ueberschrift = """
+Frohe Weihnachten und
+einen guten Rutsch ins Jahr {folgejahr}!"""
+# {anrede} is the column "anrede" of the address list ("Liebe Heidi", "Liebe Familie Meier").
+# This one is for everybody without an entry there:
+anrede = "Hallo {vorname}"
+text = """
+{anrede},
+
+hier steht Euer eigener Text. Eine Leerzeile beginnt einen neuen Absatz.
+Wir wünschen Euch frohe Festtage und alles Gute für {folgejahr}."""
+unterschrift = "Anna, Beat, Carla und Dora"
+# Map panel; also available: {vorname} {nachname} {name} {strasse} {ort}, and with
+# art = "verbindung" {zuhause} (your town, or street if both live in the same town) and {km} (distance as the crow flies)
+karte_titel = "Frohe Weihnachten, {vorname}!"
+karte_zeile = "{zuhause} – {ort}: {km} km"
+
+[karte]
+# "verbindung": your home and the recipient's on one map (Equal Earth projection),
+#               scaled to the distance: streets for neighbours, countries for far away
+# "wohnort":    only the streets around the recipient's home
+art = "verbindung"
+# Your home on the map, "street, zip town, country". Empty: the address in [absender].
+zuhause = ""
+
+# Your own address: Prodigi sends the parcel with all cards here.
+# Phone and e-mail are passed to the courier if given.
+[absender]
+name = "Anna Muster"
+strasse = "Musterstrasse 1"
+plz = "3000"
+ort = "Bern"
+land = "Schweiz"
+telefon = ""
+email = ""

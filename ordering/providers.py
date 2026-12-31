@@ -1,4 +1,4 @@
-"""Example print-provider adapters (Prodigi, Gelato, and generic photo-lab export).
+"""Example print-provider adapters (Gelato and generic photo-lab export; Prodigi: see prodigi_orders.py).
 
 Notes on provider API availability:
 - Prodigi & Gelato offer public self-serve REST APIs with sandbox / draft modes
@@ -23,135 +23,7 @@ from .base import CardAssets, CardOrderProvider, OrderResult, Recipient
 
 
 # ---------------------------------------------------------------------------
-# 1. Prodigi (v5 Orders REST API — public API + sandbox mode)
-#    Docs: https://www.prodigi.com/print-api/docs/
-# ---------------------------------------------------------------------------
-class ProdigiProvider(CardOrderProvider):
-    """Order multi-panel greeting cards via the Prodigi v5 REST API.
-
-    Environment variables:
-      - PRODIGI_API_KEY: API key (`sandbox_...` for testing, `live_...` for live)
-      - PRODIGI_SKU:     Greeting card SKU from `GET /v5/catalogue`
-                         (default placeholder: `GLOBAL-GC-5X7`)
-    """
-
-    name = "prodigi"
-    supports_public_api = True
-    endpoint = "https://api.prodigi.com/v5/orders"
-
-    def __init__(
-        self,
-        api_key: str | None = None,
-        sku: str | None = None,
-        shipping_method: str = "Standard",
-        auto_submit: bool = False,
-    ) -> None:
-        self.api_key = api_key or os.getenv("PRODIGI_API_KEY", "")
-        self.sku = sku or os.getenv("PRODIGI_SKU", "GLOBAL-GC-5X7")
-        self.shipping_method = shipping_method
-        # Keep False by default so orders are created as drafts for review.
-        self.auto_submit = auto_submit
-
-    def build_payload(
-        self,
-        recipient: Recipient,
-        assets: CardAssets,
-        *,
-        quantity: int = 1,
-        reference: str = "",
-    ) -> dict[str, Any]:
-        # EXPAND HERE: upload `assets.front_path` / `assets.inside_path` to your
-        # object storage (e.g. S3/R2 presigned URL) or Prodigi's asset upload
-        # endpoint if `front_url` / `inside_url` are not already provided.
-        front_url = assets.front_url or f"https://example.invalid/upload/{assets.front_path.name}"
-        inside_url = assets.inside_url or f"https://example.invalid/upload/{assets.inside_path.name}"
-        ref = reference or f"xmas-{recipient.first_name}-{recipient.last_name}".lower().replace(" ", "-")
-
-        return {
-            "merchantReference": ref,
-            "shippingMethod": self.shipping_method,
-            "recipient": {
-                "name": recipient.full_name,
-                "email": recipient.email or None,
-                "address": {
-                    "line1": recipient.street,
-                    "townOrCity": recipient.city,
-                    "postalOrZipCode": recipient.postal_code,
-                    "countryCode": recipient.country_code,
-                },
-            },
-            "items": [
-                {
-                    "merchantReference": f"{ref}-card",
-                    "sku": self.sku,
-                    "copies": quantity,
-                    "sizing": "fillPrintArea",
-                    # Verify exact printArea names for your chosen SKU via /v5/catalogue.
-                    "assets": [
-                        {"printArea": "Outer", "url": front_url},
-                        {"printArea": "Inner", "url": inside_url},
-                    ],
-                }
-            ],
-            "submit": self.auto_submit,
-        }
-
-    def submit_order(
-        self,
-        recipient: Recipient,
-        assets: CardAssets,
-        *,
-        quantity: int = 1,
-        reference: str = "",
-        dry_run: bool = True,
-    ) -> OrderResult:
-        errors = self.validate_assets(assets)
-        payload = self.build_payload(recipient, assets, quantity=quantity, reference=reference)
-        if errors:
-            return OrderResult(
-                provider=self.name,
-                recipient=recipient.full_name,
-                status="validation_error",
-                dry_run=dry_run,
-                message="; ".join(errors),
-                payload=payload,
-            )
-        if dry_run:
-            return OrderResult(
-                provider=self.name,
-                recipient=recipient.full_name,
-                status="dry_run",
-                dry_run=True,
-                message=f"Would POST to {self.endpoint} (set PRODIGI_API_KEY and pass --live to send).",
-                payload=payload,
-            )
-        if not self.api_key:
-            raise RuntimeError("PRODIGI_API_KEY is required for --live orders.")
-        if not (assets.front_url and assets.inside_url):
-            raise RuntimeError("Provide --asset-base-url (or hosted URLs) before sending --live Prodigi orders.")
-
-        resp = requests.post(
-            self.endpoint,
-            headers={"X-API-Key": self.api_key, "Content-Type": "application/json"},
-            json=payload,
-            timeout=30,
-        )
-        resp.raise_for_status()
-        data = resp.json()
-        order_id = data.get("order", {}).get("id") or data.get("id")
-        return OrderResult(
-            provider=self.name,
-            recipient=recipient.full_name,
-            status="submitted" if self.auto_submit else "draft_created",
-            dry_run=False,
-            order_id=order_id,
-            message="Order created in Prodigi.",
-            payload=data,
-        )
-
-
-# ---------------------------------------------------------------------------
-# 2. Gelato (v4 Orders REST API — localized European/Swiss fulfillment)
+# 1. Gelato (v4 Orders REST API — localized European/Swiss fulfillment)
 #    Docs: https://dashboard.gelato.com/docs/
 # ---------------------------------------------------------------------------
 class GelatoProvider(CardOrderProvider):
@@ -165,6 +37,9 @@ class GelatoProvider(CardOrderProvider):
     name = "gelato"
     supports_public_api = True
     endpoint = "https://order.gelatoapis.com/v4/orders"
+    # Gelato sells folded cards only in packs of 10 with the same design, see
+    # https://support.gelato.com/en/articles/8996275-is-it-possible-to-sell-individual-cards-or-variable-card-decks
+    min_copies = 10
 
     def __init__(
         self,
@@ -208,6 +83,7 @@ class GelatoProvider(CardOrderProvider):
                 "postCode": recipient.postal_code,
                 "city": recipient.city,
                 "country": recipient.country_code,
+                **({"state": recipient.state} if recipient.state else {}),
                 "email": recipient.email or "sender@example.com",
                 "phone": recipient.phone,
             },
@@ -247,11 +123,15 @@ class GelatoProvider(CardOrderProvider):
                 recipient=recipient.full_name,
                 status="dry_run",
                 dry_run=True,
-                message=f"Would POST to {self.endpoint} (set GELATO_API_KEY and pass --live to send).",
+                message=f"Would POST to {self.endpoint} (set GELATO_API_KEY and pass --live to send)."
+                + (f" NOTE: at least {self.min_copies} copies of the same design are required."
+                   if quantity < self.min_copies else ""),
                 payload=payload,
             )
         if not self.api_key:
             raise RuntimeError("GELATO_API_KEY is required for --live orders.")
+        if quantity < self.min_copies:
+            raise RuntimeError(f"Gelato needs at least {self.min_copies} identical cards per design (--copies).")
         if not (assets.pdf_url or assets.front_url):
             raise RuntimeError("Provide --asset-base-url (or hosted PDF URL) before sending --live Gelato orders.")
 
@@ -275,7 +155,7 @@ class GelatoProvider(CardOrderProvider):
 
 
 # ---------------------------------------------------------------------------
-# 3. Generic photo-lab export (spec validation + manifest / B2B expansion hook)
+# 2. Generic photo-lab export (spec validation + manifest / B2B expansion hook)
 # ---------------------------------------------------------------------------
 class PrintLabExportProvider(CardOrderProvider):
     """Validator & order manifest hook for folded 20 x 10 cm greeting cards.
@@ -389,7 +269,6 @@ class PrintLabExportProvider(CardOrderProvider):
 
 
 PROVIDERS: dict[str, type[CardOrderProvider]] = {
-    "prodigi": ProdigiProvider,
     "gelato": GelatoProvider,
     "print-lab": PrintLabExportProvider,
 }

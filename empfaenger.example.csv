@@ -1,7 +1,7 @@
-vorname;nachname;strasse;plz;ort;land
-Wilhelm;Tell;Bundesplatz 2;3000;Bern;Schweiz
-Heidi;Meier;Bahnhofstrasse 1;8001;Zürich;Schweiz
-Globi;Vogel;Kapellplatz 1;6004;Luzern;Schweiz
-Schellen;Ursli;Marktplatz 9;4001;Basel;Schweiz
-Papa;Moll;Rue du Rhône 1;1204;Genève;Schweiz
-Pingu;Antarktis;Piazza della Riforma 1;6900;Lugano;Schweiz
+vorname;nachname;anrede;strasse;plz;ort;land;staat;gruss
+Wilhelm;Tell;Lieber Wilhelm;Bundesplatz 2;3000;Bern;Schweiz
+Heidi;Meier;Liebe Heidi;Bahnhofstrasse 1;8001;Zürich;Schweiz
+Globi;Vogel;Lieber Globi;Kapellplatz 1;6004;Luzern;Schweiz
+Schellen;Ursli;Lieber Schellen-Ursli;Marktplatz 9;4001;Basel;Schweiz
+Papa;Moll;Lieber Papa Moll;Rue du Rhône 1;1204;Genève;Schweiz
+Pingu;Antarktis;Lieber Pingu;Piazza della Riforma 1;6900;Lugano;Schweiz

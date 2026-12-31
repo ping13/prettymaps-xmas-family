@@ -23,6 +23,39 @@ COUNTRY_CODES = {
     "italia": "IT",
     "italy": "IT",
     "liechtenstein": "LI",
+    "spanien": "ES", "spain": "ES",
+    "portugal": "PT",
+    "niederlande": "NL", "netherlands": "NL",
+    "belgien": "BE", "belgium": "BE",
+    "luxemburg": "LU", "luxembourg": "LU",
+    "grossbritannien": "GB", "großbritannien": "GB", "vereinigtes königreich": "GB", "united kingdom": "GB",
+    "england": "GB", "schottland": "GB", "scotland": "GB",
+    "irland": "IE", "ireland": "IE",
+    "dänemark": "DK", "denmark": "DK",
+    "schweden": "SE", "sweden": "SE",
+    "norwegen": "NO", "norway": "NO",
+    "finnland": "FI", "finland": "FI",
+    "polen": "PL", "poland": "PL",
+    "tschechien": "CZ", "czechia": "CZ",
+    "griechenland": "GR", "greece": "GR",
+    "ungarn": "HU", "hungary": "HU",
+    "slowakei": "SK", "slovakia": "SK",
+    "slowenien": "SI", "slovenia": "SI",
+    "kroatien": "HR", "croatia": "HR",
+    "rumänien": "RO", "romania": "RO",
+    "bulgarien": "BG", "bulgaria": "BG",
+    "serbien": "RS", "serbia": "RS",
+    "estland": "EE", "estonia": "EE",
+    "lettland": "LV", "latvia": "LV",
+    "litauen": "LT", "lithuania": "LT",
+    "island": "IS", "iceland": "IS",
+    "malta": "MT",
+    "zypern": "CY", "cyprus": "CY",
+    "monaco": "MC",
+    "usa": "US", "vereinigte staaten von amerika": "US", "vereinigte staaten": "US", "united states": "US",
+    "kanada": "CA", "canada": "CA",
+    "australien": "AU", "australia": "AU",
+    "neuseeland": "NZ", "new zealand": "NZ",
 }
 
 
@@ -32,7 +65,10 @@ def _to_iso_country(value: str) -> str:
         return "CH"
     if len(cleaned) == 2 and cleaned.isalpha():
         return cleaned.upper()
-    return COUNTRY_CODES.get(cleaned.lower(), cleaned.upper()[:2])
+    code = COUNTRY_CODES.get(cleaned.lower())
+    if code is None:  # never guess: a wrong code sends the card to the wrong country
+        raise ValueError(f"Unknown country {value!r}: use the two-letter ISO code or add it to COUNTRY_CODES")
+    return code
 
 
 @dataclass(frozen=True)
@@ -47,6 +83,7 @@ class Recipient:
     country_code: str = "CH"
     email: str = ""
     phone: str = ""
+    state: str = ""  # required for US addresses, e.g. "TX"
 
     @property
     def full_name(self) -> str:
@@ -63,6 +100,7 @@ class Recipient:
             country_code=_to_iso_country(row.get("land", "CH")),
             email=row.get("email", "").strip(),
             phone=row.get("telefon", "").strip(),
+            state=row.get("staat", "").strip(),
         )
 
 

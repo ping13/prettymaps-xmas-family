@@ -1,0 +1,30 @@
+# Complete example with drawn images and invented names; try it with `make demo`.
+# All options are explained in klappkarte.example.toml.
+
+jahr = 2027
+farbe = "#B51518"
+
+[bilder]
+titelbild = "titelbild.jpg"
+collage = "collage.jpg"
+unterschriften = ["unterschrift1.png", "unterschrift2.png", "unterschrift3.png", "unterschrift4.png"]
+
+[texte]
+titel = "Weihnachten {jahr}"
+ueberschrift = """
+Frohe Weihnachten und
+einen guten Rutsch ins Jahr {folgejahr}!"""
+text = """
+{anrede},
+
+was für ein Jahr! Wir sind gesegelt, haben Berge bestiegen, viel zu viel Pizza
+gegessen und sind trotz Sommerhitze nicht geschmolzen.
+Für {folgejahr} wünschen wir Euch viele helle Tage, warme Stuben und immer genug
+Schnee unter den Füssen. Kommt uns bald besuchen!"""
+unterschrift = "Eure Familie Flöckli"
+karte_titel = "Frohe Weihnachten, {vorname}!"
+karte_zeile = "{zuhause} – {ort}: {km} km"
+
+[karte]
+art = "verbindung"
+zuhause = "Bahnhofplatz, 3920 Zermatt, Schweiz"

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{titel}} – 3D</title>
+<style>
+* { box-sizing: border-box }
+html, body { height: 100%; margin: 0 }
+body { display: flex; flex-direction: column; overflow: hidden; color: #2b2522;
+  background: radial-gradient(circle at 50% 38%, #efeae0, #cfc7b6); font: 16px/1.4 system-ui, sans-serif }
+h1 { margin: 0; padding: 16px 20px 0; font-size: 18px; font-weight: 600 }
+#stage { flex: 1; min-height: 0; position: relative; perspective: 1900px; cursor: grab; touch-action: none }
+#stage.drag { cursor: grabbing }
+#card, .leaf, .face { position: absolute }
+#card { left: 50%; top: 50%; width: 0; height: 0 }
+#card, .leaf { transform-style: preserve-3d; -webkit-transform-style: preserve-3d }
+/* Both leaves hang from the fold, which is the x axis of #card. */
+.leaf { left: -350px; top: 0; width: 700px; height: var(--h); transform-origin: 50% 0 }
+.face { inset: 0; background: #fff center / 100% 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden }
+.face::after { content: ""; position: absolute; inset: 0; background: #1a0f08; opacity: var(--shade, 0) }
+/* The reverse of a leaf is reached by turning it over the fold, as on the flat sheet. */
+.near { transform: translateZ(.7px) }
+.far { transform: rotateX(180deg) translateZ(.7px) }
+#front .near { background-image: url({{aussen_unten}}) }
+#front .far { background-image: url({{innen_oben}}) }
+#back .near { background-image: url({{innen_unten}}) }
+#back .far { background-image: url({{aussen_oben}}) }
+form { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: center; padding: 12px 20px 20px }
+label { display: flex; gap: 12px; align-items: center }
+input { width: min(300px, 50vw); accent-color: #b51518 }
+.views { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px }
+button { font: inherit; color: inherit; padding: 8px 14px; border: 1px solid #8d8272; border-radius: 6px; background: #fbf8f2; cursor: pointer }
+button:hover { background: #fff; border-color: #2b2522 }
+:focus-visible { outline: 3px solid #b51518; outline-offset: 2px }
+</style>
+</head>
+<body>
+<h1>{{titel}}</h1>
+<div id="stage">
+  <div id="card">
+    <div class="leaf" id="back"><div class="face near"></div><div class="face far"></div></div>
+    <div class="leaf" id="front"><div class="face near"></div><div class="face far"></div></div>
+  </div>
+</div>
+<form>
+  <label>Öffnen <input id="open" type="range" min="0" max="180" step="1"></label>
+  <div class="views">
+    <button type="button" data-view="titel">Titelbild</button>
+    <button type="button" data-view="halb">Leicht offen</button>
+    <button type="button" data-view="innen">Innenseiten</button>
+    <button type="button" data-view="rueckseite">Rückseite</button>
+  </div>
+</form>
+<script>
+const W = 700, H = W * {{verhaeltnis}}, RAD = Math.PI / 180;
+// open: angle between the leaves; yaw/pitch: how the whole card is turned (degrees)
+const VIEWS = {
+  titel: { open: 3, yaw: -20, pitch: -6 },
+  halb: { open: 38, yaw: -42, pitch: 10 },
+  innen: { open: 165, yaw: -12, pitch: 0 },
+  rueckseite: { open: 3, yaw: 162, pitch: -6 },
+};
+const $ = id => document.getElementById(id);
+const stage = $('stage'), card = $('card'), front = $('front'), back = $('back'), slider = $('open');
+document.documentElement.style.setProperty('--h', H + 'px');
+let now = { ...(VIEWS[location.hash.slice(1)] || VIEWS.halb), zoom: 1 }, timer = 0;
+
+function shade(leaf, side, tilt) {
+  // surface normal after tilting the leaf, then turning the card; light comes from the upper left front
+  const s = side === 'near' ? 1 : -1, p = now.pitch * RAD, y = now.yaw * RAD, t = tilt * RAD;
+  let n = [0, -Math.sin(t) * s, Math.cos(t) * s];
+  n = [n[2] * Math.sin(y), n[1], n[2] * Math.cos(y)];
+  n = [n[0], n[1] * Math.cos(p) - n[2] * Math.sin(p), n[1] * Math.sin(p) + n[2] * Math.cos(p)];
+  const light = Math.max(0, -.3 * n[0] - .4 * n[1] + .866 * n[2]);
+  const inner = (leaf === front) === (side === 'far');
+  const closed = inner ? .3 * Math.max(0, 1 - now.open / 90) : 0;  // little light between the leaves
+  leaf.querySelector('.' + side).style.setProperty('--shade', (.32 * (1 - light) + closed).toFixed(3));
+}
+
+function draw() {
+  const a = now.open * RAD, top = Math.min(0, H * Math.cos(a));
+  const fit = Math.min(stage.clientWidth * .8 / W, stage.clientHeight * .84 / (H - top));
+  card.style.transform = `scale(${fit * now.zoom}) rotateX(${now.pitch}deg) rotateY(${now.yaw}deg)` +
+    ` translate3d(0, ${-(H + top) / 2}px, ${-H * Math.sin(a) / 2}px)`;
+  front.style.transform = `rotateX(${now.open}deg)`;
+  for (const side of ['near', 'far']) { shade(front, side, now.open); shade(back, side, 0); }
+  slider.value = now.open;
+  slider.setAttribute('aria-valuetext', Math.round(now.open) + ' Grad');
+}
+
+function go(view) {
+  cancelAnimationFrame(timer);
+  const from = { ...now }, to = { ...view, zoom: 1 };
+  to.yaw += 360 * Math.round((from.yaw - to.yaw) / 360);  // shortest way round
+  const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900, start = performance.now();
+  const step = t => {
+    const k = ms ? Math.min(1, Math.max(0, (t - start) / ms)) : 1, e = k * k * (3 - 2 * k);
+    for (const key in to) now[key] = from[key] + (to[key] - from[key]) * e;
+    draw();
+    if (k < 1) timer = requestAnimationFrame(step);
+  };
+  timer = requestAnimationFrame(step);
+}
+
+document.querySelectorAll('button').forEach(b => b.onclick = () => go(VIEWS[b.dataset.view]));
+slider.oninput = () => { cancelAnimationFrame(timer); now.open = +slider.value; draw(); };
+stage.onpointerdown = e => { cancelAnimationFrame(timer); stage.setPointerCapture(e.pointerId); stage.classList.add('drag'); };
+stage.onpointermove = e => {
+  if (!stage.hasPointerCapture(e.pointerId)) return;
+  now.yaw += e.movementX * .4;
+  now.pitch = Math.max(-90, Math.min(90, now.pitch - e.movementY * .4));
+  draw();
+};
+stage.onlostpointercapture = () => stage.classList.remove('drag');
+stage.addEventListener('wheel', e => {
+  e.preventDefault();
+  now.zoom = Math.max(.5, Math.min(4, now.zoom * Math.exp(-e.deltaY * .0015)));
+  draw();
+}, { passive: false });
+addEventListener('resize', draw);
+draw();
+</script>
+</body>
+</html>

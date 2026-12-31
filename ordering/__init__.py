@@ -2,7 +2,7 @@
 
 This package defines a small provider interface (`CardOrderProvider`) and
 example adapters showing where to hook up external print-on-demand APIs
-(Prodigi, Gelato) as well as a generic export/B2B hook (`PrintLabExportProvider`)
+(Gelato) as well as a generic export/B2B hook (`PrintLabExportProvider`)
 for photo labs without a public self-serve REST API.
 """
 from .base import CardAssets, CardOrderProvider, OrderResult, Recipient
@@ -10,7 +10,6 @@ from .providers import (
     PROVIDERS,
     GelatoProvider,
     PrintLabExportProvider,
-    ProdigiProvider,
     get_provider,
 )
 
@@ -21,7 +20,6 @@ __all__ = [
     "OrderResult",
     "PROVIDERS",
     "PrintLabExportProvider",
-    "ProdigiProvider",
     "Recipient",
     "get_provider",
 ]
