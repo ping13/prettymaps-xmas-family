@@ -23,4 +23,8 @@ Für {folgejahr} wünschen wir Euch viele helle Tage, warme Stuben und immer gen
 Schnee unter den Füssen. Kommt uns bald besuchen!"""
 unterschrift = "Eure Familie Flöckli"
 karte_titel = "Frohe Weihnachten, {vorname}!"
-karte_zeile = "{strasse} · {ort}"
+karte_zeile = "{zuhause} – {ort}: {km} km"
+
+[karte]
+art = "verbindung"
+zuhause = "Bahnhofplatz, 3920 Zermatt, Schweiz"

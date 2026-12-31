@@ -4,7 +4,8 @@
     1 front    full-bleed title photo + "Weihnachten <year>"
     2 inside   finished collage image, upper half when opened
     3 inside   greeting text on red, lower half when opened
-    4 back     personal map centred on the recipient's home
+    4 back     personal map with your home and the recipient's home (Equal Earth
+               projection), or only the streets around the recipient's home
 
 Input for panels 1-3 is a cover image, a collage image and the text, all named in
 a TOML file (see klappkarte.example.toml). Only panel 4 changes per recipient.
@@ -313,6 +314,61 @@ def back_map_style():
     return layers, style
 
 
+MAPS = ("verbindung", "wohnort")
+
+
+def map_kind(cfg: dict) -> str:
+    """`[karte] art`: both homes on one map (default) or the streets around the recipient."""
+    kind = cfg.get("karte", {}).get("art", MAPS[0])
+    if kind not in MAPS:
+        raise SystemExit(f"[karte] art must be one of {', '.join(MAPS)}, not {kind!r}")
+    return kind
+
+
+def home_address(cfg: dict) -> dict[str, str]:
+    """Your home for the map: `[karte] zuhause` ("street, zip town, country") or else [absender]."""
+    if text := cfg.get("karte", {}).get("zuhause", "").strip():
+        parts = [s.strip() for s in text.split(",")]
+        place = parts[1] if len(parts) > 1 else parts[0]
+        town = " ".join(t for t in place.split() if not t.isdigit())
+        return {"adresse": text, "strasse": parts[0], "ort": town}
+    a = {k: str(v).strip() for k, v in cfg.get("absender", {}).items()}
+    if not a.get("ort"):
+        raise SystemExit("The map needs your home: fill in [absender] or [karte] zuhause in the config "
+                         "(or set [karte] art = \"wohnort\" for the recipient's streets only)")
+    place = f"{a.get('plz', '')} {a['ort']}".strip()
+    if a.get("staat"):
+        place = f"{a['ort']}, {a['staat']} {a.get('plz', '')}".strip()
+    address = ", ".join(t for t in (a.get("strasse"), place, a.get("land") or "Schweiz") if t)
+    return {"adresse": address, "strasse": a.get("strasse") or a["ort"], "ort": a["ort"]}
+
+
+def panel_back(cfg: dict, p: Panel, person: dict, latlon: tuple[float, float], radius: float) -> Image.Image:
+    return (panel_both if map_kind(cfg) == "verbindung" else panel_map)(cfg, p, person, latlon, radius)
+
+
+def panel_both(cfg: dict, p: Panel, person: dict, latlon: tuple[float, float], radius: float) -> Image.Image:
+    """Your home and the recipient's on one map; the scale follows from the distance, not from `radius`."""
+    import osmnx as ox
+    import verbindungskarte as vk
+
+    red, home = cfg.get("farbe", RED), home_address(cfg)
+    start = ox.geocode(home["adresse"])
+    names = [home["ort"], person["ort"]]
+    if names[0].casefold() == names[1].casefold():  # same town: tell them apart by street
+        names = [home["strasse"], person["strasse"]]
+    W, H = p.size
+    band_top = p.at(0, 0.79)[1]
+    im = Image.new("RGB", (W, H), red)
+    # on an A6 card everything is drawn proportionally smaller
+    im.paste(vk.render(start, latlon, *names, (W, band_top), p.b, p.w / SIZES["7x5"][0], red), (0, 0))
+    extra = {"zuhause": names[0], "km": vk.format_km(vk.distance_km(start, latlon))}
+    if "{zuhause}" in cfg["texte"].get("karte_zeile", ""):
+        extra["ort"] = names[1]
+    # both homes were located with OpenStreetMap, so the attribution stays on large scales too
+    return caption(im, cfg, p, {**person, **extra}, "Karte: © OpenStreetMap-Mitwirkende, Natural Earth")
+
+
 def panel_map(cfg: dict, p: Panel, person: dict, latlon: tuple[float, float], radius: float) -> Image.Image:
     """Full-bleed map with a star on the home and a red caption band.
 
@@ -350,7 +406,13 @@ def panel_map(cfg: dict, p: Panel, person: dict, latlon: tuple[float, float], ra
     buf = io.BytesIO()
     fig.savefig(buf, dpi=DPI, format="png")
     im = Image.open(buf).convert("RGB").resize((W, H))
+    return caption(im, cfg, p, {"zuhause": "", "km": "", **person}, "Karte: © OpenStreetMap-Mitwirkende")
 
+
+def caption(im: Image.Image, cfg: dict, p: Panel, person: dict, credit: str) -> Image.Image:
+    """Red band with greeting and one line of text below the map."""
+    W, H = p.size
+    band_top = p.at(0, 0.79)[1]
     d = ImageDraw.Draw(im)
     d.rectangle([0, band_top, W, H], fill=cfg.get("farbe", RED))
     d.rectangle([0, band_top - px(0.8), W, band_top], fill=WHITE)
@@ -360,7 +422,7 @@ def panel_map(cfg: dict, p: Panel, person: dict, latlon: tuple[float, float], ra
     d.text(p.at(0.5, 0.885), title, font=fitted(p, "Lato-Black.ttf", 0.066, title, 0.86 * p.w), fill=WHITE, anchor="ms")
     d.text(p.at(0.5, 0.930), sub, font=fitted(p, "Lato-Bold.ttf", 0.0312, sub, 0.86 * p.w), fill=WHITE, anchor="ms")
     # the attribution is required by the OpenStreetMap licence
-    d.text(p.at(0.5, 0.963), "Karte: © OpenStreetMap-Mitwirkende", font=p.font("Lato-Bold.ttf", 0.0165),
+    d.text(p.at(0.5, 0.963), credit, font=p.font("Lato-Bold.ttf", 0.0165),
            fill="#F3C9C6", anchor="ms")
     return im
 
@@ -441,7 +503,7 @@ def main() -> None:
     ap.add_argument("--gruss", help="own headline on the map panel")
     ap.add_argument("--size", choices=sorted(SIZES), default="7x5", help="closed card size (default: 7x5 inch)")
     ap.add_argument("--bleed", type=float, default=4.0, help="bleed in mm (default 4)")
-    ap.add_argument("--radius", type=float, default=650, help="metres from the home to the left/right map edge")
+    ap.add_argument("--radius", type=float, default=650, help="metres from the home to the left/right map edge ([karte] art = \"wohnort\")")
     ap.add_argument("--innen-drehen", action="store_true", help="rotate the inside sheet by 180 degrees")
     ap.add_argument("--platzhalter", action="store_true", help="drawn example images instead of your own")
     ap.add_argument("--out", default="out_klappkarte")
@@ -458,7 +520,7 @@ def main() -> None:
         "name": a.name, "vorname": a.name.split()[0], "nachname": " ".join(a.name.split()[1:]),
         "strasse": parts[0], "ort": " ".join(t for t in place.split() if not t.isdigit()), "gruss": a.gruss,
     }
-    back = panel_map(cfg, p, person, ox.geocode(a.address), a.radius)
+    back = panel_back(cfg, p, person, ox.geocode(a.address), a.radius)
     out = HERE / a.out
     save_card(shared, back, p, out, a.innen_drehen)
     print(f"Done: {out}")

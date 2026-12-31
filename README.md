@@ -12,7 +12,7 @@ Generate print-ready, personalized Christmas cards centered on any recipient's h
   - **Front**: Illustrated teal winter night sky, personalized island map with golden home star, coordinates, snowy village foreground, and recipient greeting.
   - **Inside**: Cartographic border with real DMS coordinates, sleigh route, compass rose, snowy Alps, signpost with distance to the North Pole, and open space for a handwritten message.
   - **Generic city mode (`--stadt`)**: Render a recipient-free card centered on a city (e.g. *"Herzliche Grüsse aus Bern"*).
-- **Family photo Klappkarte (`klappkarte.py`)**: Landscape card with top fold: cover photo, collage, greeting text with optional signatures, and a personal map on the back. Works with drawn placeholder images until yours are ready.
+- **Family photo Klappkarte (`klappkarte.py`)**: Landscape card with top fold: cover photo, collage, greeting text with optional signatures, and a personal map on the back with your home and the recipient's. Works with drawn placeholder images until yours are ready.
 - **3D view (`karte_3d.py`)**: An HTML page per Klappkarte to open, close and turn the card as it will be printed.
 - **Ordering at Prodigi (`prodigi_orders.py`)**: Quote, draft, submit and track the Klappkarten through the API, as one parcel to you or mailed to each recipient. Uses the free sandbox by default.
 - **Shortcuts (`Makefile`)**: The whole Klappkarte workflow from setup to order; `make help` lists everything.
@@ -128,7 +128,7 @@ cp empfaenger.example.csv empfaenger.csv
 | 1 front | full-bleed photo with "Weihnachten 2027" | `titelbild` |
 | 2 inside, upper half | finished collage | `collage` |
 | 3 inside, lower half | greeting text on red | `[texte]` |
-| 4 back | map around the recipient's home | CSV row |
+| 4 back | map with your home and the recipient's (see below) | `[karte]`, `[absender]`, CSV row |
 
 ```bash
 make init      # 1. create empfaenger.csv, klappkarte.toml and fotos/ (all gitignored)
@@ -147,9 +147,22 @@ make 3d        # 6. look at the finished cards in 3D
 | `TEST=1` | second list `empfaenger_test.csv`, written to `karten_<year>_test/` |
 | `SIZE=7x5` | closed size: `7x5` (178 × 127 mm, the only size for Prodigi), `a5` or `a6` |
 | `BLEED=4` | bleed in mm |
-| `RADIUS=650` | metres from the home to the left and right edge of the map |
+| `RADIUS=650` | metres from the home to the left and right edge of the map, only with `art = "wohnort"` |
 
 For a single card: `make card NAME="Wilhelm Tell" ADDRESS="Bundesplatz 2, 3000 Bern, Schweiz"`, written to `out_klappkarte/`. Without `make`, use `klappkarte.py` and `batch_cards.py --format klappkarte` directly (`--help` shows the options; add `--force` after changing texts or images).
+
+#### The map
+
+The back shows your home (red star) and the recipient's (golden star), joined by the shortest way. The map uses the [Equal Earth projection](https://equal-earth.com), centred halfway between the two homes. The scale follows from the distance:
+
+| Distance | Map |
+| --- | --- |
+| up to about 15-30 km, depending on the direction | streets and, very close by, buildings (OpenStreetMap) |
+| further | countries, lakes, rivers, main roads and cities ([Natural Earth](https://www.naturalearthdata.com)) |
+
+Your home is the address in `[absender]`, or `zuhause` under `[karte]` in `klappkarte.toml`. Like the recipients' addresses it is sent to OpenStreetMap's Nominatim service to find its position. If both live in the same town, the labels show the streets, so your street is printed on that card. Use `{zuhause}` and `{km}` in `karte_zeile` for a caption with the distance.
+
+Set `art = "wohnort"` for the earlier design, only the streets around the recipient's home. The Natural Earth files (about 35 MB) are downloaded once into `cache/`.
 
 #### 3D view
 
@@ -245,6 +258,7 @@ prettymaps-xmas/
 ├── Makefile                   # Shortcuts for the Klappkarte workflow (make help)
 ├── weihnachtskarte.py         # Folded 20x10 cm Christmas card generator
 ├── klappkarte.py              # Family photo card with personal map on the back
+├── verbindungskarte.py        # Map with both homes in the Equal Earth projection
 ├── klappkarte.example.toml    # Texts, image paths and parcel address for klappkarte.py
 ├── karte_3d.py                # 3D view of finished Klappkarten (HTML)
 ├── karte_3d.template.html     # Page template for karte_3d.py
@@ -260,7 +274,7 @@ prettymaps-xmas/
 ├── examples/
 │   ├── Wilhelm_Tell/          # Example rendered card (front, inside, preview)
 │   └── klappkarte/            # Drawn example images, texts and previews for the Klappkarte
-├── tests/                     # Tests for ordering and the 3D view (make test)
+├── tests/                     # Tests for ordering, the map and the 3D view (make test)
 ├── fonts/                     # Bundled SIL OFL fonts (Cinzel, Cormorant Garamond, Great Vibes, Lato)
 ├── requirements.txt
 └── .gitignore
@@ -269,4 +283,5 @@ prettymaps-xmas/
 ## Credits & Licensing
 
 - Map data: **© OpenStreetMap contributors** (ODbL), rendered with [`prettymaps`](https://github.com/marceloprates/prettymaps) and [`OSMnx`](https://github.com/gboeing/osmnx).
+- Country, lake, river, road and city data on the Klappkarte map: [Natural Earth](https://www.naturalearthdata.com) (public domain).
 - Fonts in `fonts/` (`Cinzel`, `Cormorant Garamond`, `Great Vibes`, `Lato`): Google Fonts, licensed under the **SIL Open Font License 1.1**.

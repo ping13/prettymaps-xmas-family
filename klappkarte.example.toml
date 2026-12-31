@@ -28,9 +28,18 @@ Liebe Familie und Freunde,
 hier steht Euer eigener Text. Eine Leerzeile beginnt einen neuen Absatz.
 Wir wünschen Euch frohe Festtage und alles Gute für {folgejahr}."""
 unterschrift = "Anna, Beat, Carla und Dora"
-# Map panel; also available: {vorname} {nachname} {name} {strasse} {ort}
+# Map panel; also available: {vorname} {nachname} {name} {strasse} {ort}, and with
+# art = "verbindung" {zuhause} (your town, or street if both live in the same town) and {km} (distance as the crow flies)
 karte_titel = "Frohe Weihnachten, {vorname}!"
-karte_zeile = "{strasse} · {ort}"
+karte_zeile = "{zuhause} – {ort}: {km} km"
+
+[karte]
+# "verbindung": your home and the recipient's on one map (Equal Earth projection),
+#               scaled to the distance: streets for neighbours, countries for far away
+# "wohnort":    only the streets around the recipient's home
+art = "verbindung"
+# Your home on the map, "street, zip town, country". Empty: the address in [absender].
+zuhause = ""
 
 # Your own address: Prodigi sends the parcel with all cards here.
 # Phone and e-mail are passed to the courier if given.

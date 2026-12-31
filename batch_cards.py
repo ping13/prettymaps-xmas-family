@@ -230,7 +230,7 @@ def render_klappkarte(
     cfg = kk.load_config(config)
     panel = kk.Panel(*kk.SIZES[size], bleed)
     person = {**row, "strasse": street, "name": f"{row['vorname']} {row['nachname']}"}
-    back = kk.panel_map(cfg, panel, person, latlon, float(row.get("radius") or radius))
+    back = kk.panel_back(cfg, panel, person, latlon, float(row.get("radius") or radius))
     kk.save_card(kk.render_shared(cfg, panel, dummy), back, panel, folder, flip_inside)
     return f"done  {folder.name}  ({latlon[0]:.5f}, {latlon[1]:.5f})"
 
@@ -324,6 +324,8 @@ def main() -> None:
         cfg = kk.load_config(a.config)
         if not a.platzhalter and (missing := kk.check_photos(cfg)):
             raise SystemExit("\n".join(["Images missing (use --platzhalter for a layout test):", *missing]))
+        if kk.map_kind(cfg) == "verbindung":
+            kk.home_address(cfg)  # stop here if it is missing, not once per card
         klapp = dict(config=str(Path(cfg["_dir"]) / Path(a.config).name), size=a.size, bleed=a.bleed,
                      flip_inside=a.innen_drehen, dummy=a.platzhalter)
 

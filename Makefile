@@ -36,7 +36,7 @@ LAYOUT   := --size $(SIZE) --bleed $(BLEED) --radius $(RADIUS)
 DUMMY    := $(if $(PLATZHALTER),--platzhalter)
 # every image in fotos/, with spaces in file names escaped for make
 PHOTOS   := $(shell find fotos -type f ! -name '*_vorschau*' ! -name '.*' 2>/dev/null | sed 's/ /\\ /g')
-CODE     := klappkarte.py weihnachtskarte.py xmas_card.py
+CODE     := klappkarte.py verbindungskarte.py weihnachtskarte.py xmas_card.py
 SHEET    := $(OUT)/uebersicht.jpg
 
 .PHONY: help
