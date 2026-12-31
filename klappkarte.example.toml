@@ -22,8 +22,11 @@ titel = "Weihnachten {jahr}"   # on the front; "" if it is already in the image
 ueberschrift = """
 Frohe Weihnachten und
 einen guten Rutsch ins Jahr {folgejahr}!"""
+# {anrede} is the column "anrede" of the address list ("Liebe Heidi", "Liebe Familie Meier").
+# This one is for everybody without an entry there:
+anrede = "Hallo {vorname}"
 text = """
-Liebe Familie und Freunde,
+{anrede},
 
 hier steht Euer eigener Text. Eine Leerzeile beginnt einen neuen Absatz.
 Wir wünschen Euch frohe Festtage und alles Gute für {folgejahr}."""

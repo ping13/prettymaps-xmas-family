@@ -19,6 +19,7 @@ BLEED    ?= 4
 RADIUS   ?= 650
 JOBS     ?= 3
 NAME     ?= Wilhelm Tell
+ANREDE   ?=
 ADDRESS  ?= Bundesplatz 2, 3000 Bern, Schweiz
 SHIPPING ?= standard
 ONLY     ?=
@@ -66,7 +67,7 @@ init: ## create your private address list, config and fotos/ (never overwrites)
 ### Check
 .PHONY: demo validate layout card
 demo: $(READY) ## render the example card (drawn images, invented names)
-	$(PY) klappkarte.py --config examples/klappkarte/beispiel.toml $(LAYOUT) --out out_klappkarte_demo
+	$(PY) klappkarte.py --config examples/klappkarte/beispiel.toml $(LAYOUT) --anrede "Lieber Wilhelm" --out out_klappkarte_demo
 	$(PY) karte_3d.py out_klappkarte_demo
 
 validate: $(READY) $(CSV) ## check the address list, renders nothing
@@ -75,8 +76,8 @@ validate: $(READY) $(CSV) ## check the address list, renders nothing
 layout: $(READY) $(CONFIG) ## test the layout with the snowman family instead of your images
 	$(PY) klappkarte.py --config "$(CONFIG)" $(LAYOUT) --platzhalter --out out_klappkarte_layout
 
-card: $(READY) $(CONFIG) ## render one card: NAME="..." ADDRESS="street, zip town, country"
-	$(PY) klappkarte.py --config "$(CONFIG)" $(LAYOUT) $(DUMMY) --name "$(NAME)" --address "$(ADDRESS)" --out out_klappkarte
+card: $(READY) $(CONFIG) ## render one card: NAME="..." ANREDE="Liebe ..." ADDRESS="street, zip town, country"
+	$(PY) klappkarte.py --config "$(CONFIG)" $(LAYOUT) $(DUMMY) --name "$(NAME)" $(if $(ANREDE),--anrede "$(ANREDE)") --address "$(ADDRESS)" --out out_klappkarte
 	$(PY) karte_3d.py out_klappkarte
 
 ### Cards

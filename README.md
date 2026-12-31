@@ -69,18 +69,18 @@ Use [`batch_cards.py`](batch_cards.py) to generate personalized cards for an ent
 #### CSV format
 
 Required columns: `vorname`, `nachname`, `strasse`, `plz`, `ort`  
-Optional per-row columns: `land` (defaults to `Schweiz`), `staat` (two-letter state, required for US addresses), `gruss` (custom greeting), `wunsch` (custom bottom line), `radius` (custom map radius in metres).
+Optional per-row columns: `land` (defaults to `Schweiz`), `staat` (two-letter state, required for US addresses), `anrede` (salutation in the Klappkarte text, e.g. `Liebe Heidi`), `gruss` (custom greeting), `wunsch` (custom bottom line), `radius` (custom map radius in metres).
 
 See [`empfaenger.example.csv`](empfaenger.example.csv) for a ready-to-run Swiss sample list:
 
 ```csv
-vorname;nachname;strasse;plz;ort;land;staat;gruss
-Wilhelm;Tell;Bundesplatz 2;3000;Bern;Schweiz
-Heidi;Meier;Bahnhofstrasse 1;8001;Zürich;Schweiz
-Globi;Vogel;Kapellplatz 1;6004;Luzern;Schweiz
-Schellen;Ursli;Marktplatz 9;4001;Basel;Schweiz
-Papa;Moll;Rue du Rhône 1;1204;Genève;Schweiz
-Pingu;Antarktis;Piazza della Riforma 1;6900;Lugano;Schweiz
+vorname;nachname;anrede;strasse;plz;ort;land;staat;gruss
+Wilhelm;Tell;Lieber Wilhelm;Bundesplatz 2;3000;Bern;Schweiz
+Heidi;Meier;Liebe Heidi;Bahnhofstrasse 1;8001;Zürich;Schweiz
+Globi;Vogel;Lieber Globi;Kapellplatz 1;6004;Luzern;Schweiz
+Schellen;Ursli;Lieber Schellen-Ursli;Marktplatz 9;4001;Basel;Schweiz
+Papa;Moll;Lieber Papa Moll;Rue du Rhône 1;1204;Genève;Schweiz
+Pingu;Antarktis;Lieber Pingu;Piazza della Riforma 1;6900;Lugano;Schweiz
 ```
 
 #### Step-by-step batch workflow
@@ -127,7 +127,7 @@ cp empfaenger.example.csv empfaenger.csv
 | --- | --- | --- |
 | 1 front | full-bleed photo with "Weihnachten 2027" | `titelbild` |
 | 2 inside, upper half | finished collage | `collage` |
-| 3 inside, lower half | greeting text on red | `[texte]` |
+| 3 inside, lower half | greeting text on red, addressed to the recipient | `[texte]`, `anrede` in the CSV |
 | 4 back | map with your home and the recipient's (see below) | `[karte]`, `[absender]`, CSV row |
 
 ```bash
@@ -150,6 +150,10 @@ make 3d        # 6. look at the finished cards in 3D
 | `RADIUS=650` | metres from the home to the left and right edge of the map, only with `art = "wohnort"` |
 
 For a single card: `make card NAME="Wilhelm Tell" ADDRESS="Bundesplatz 2, 3000 Bern, Schweiz"`, written to `out_klappkarte/`. Without `make`, use `klappkarte.py` and `batch_cards.py --format klappkarte` directly (`--help` shows the options; add `--force` after changing texts or images).
+
+#### The salutation
+
+`{anrede}` in the text is replaced by the `anrede` column of the address list, for example `Liebe Heidi`, `Lieber Wilhelm` or `Liebe Familie Meier`. Recipients without an entry get the general `anrede` from `[texte]`, by default `Hallo {vorname}`. `make validate` shows who has none. The other texts can also contain `{vorname}`, `{nachname}` and `{name}`.
 
 #### The map
 

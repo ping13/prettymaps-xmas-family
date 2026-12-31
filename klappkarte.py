@@ -3,12 +3,12 @@
 
     1 front    full-bleed title photo + "Weihnachten <year>"
     2 inside   finished collage image, upper half when opened
-    3 inside   greeting text on red, lower half when opened
+    3 inside   greeting text on red with a personal salutation, lower half when opened
     4 back     personal map with your home and the recipient's home (Equal Earth
                projection), or only the streets around the recipient's home
 
 Input for panels 1-3 is a cover image, a collage image and the text, all named in
-a TOML file (see klappkarte.example.toml). Only panel 4 changes per recipient.
+a TOML file (see klappkarte.example.toml). Panels 3 and 4 change per recipient.
 
     # layout with the drawn example images (snowman family) instead of your own
     .venv-pm/bin/python klappkarte.py --config klappkarte.example.toml --platzhalter
@@ -276,10 +276,17 @@ def panel_collage(cfg: dict, p: Panel, dummy: bool) -> Image.Image:
     return mirror_bleed(picture(cfg, "collage", p.w, p.h, dummy), p.b)
 
 
-def panel_text(cfg: dict, p: Panel) -> Image.Image:
+def salutation(cfg: dict, person: dict) -> str:
+    """`anrede` of the recipient ("Liebe Heidi"), or else the general one from the config."""
+    general = cfg["texte"].get("anrede", "Hallo {vorname}")
+    return (person.get("anrede") or "").strip() or general.format(**{**years(cfg), **person})
+
+
+def panel_text(cfg: dict, p: Panel, person: dict) -> Image.Image:
     im = Image.new("RGB", p.size, cfg.get("farbe", RED))
     d = ImageDraw.Draw(im)
-    t = {k: cfg["texte"][k].format(**years(cfg)) for k in ("ueberschrift", "text", "unterschrift")}
+    fields = {**years(cfg), **person, "anrede": salutation(cfg, person)}
+    t = {k: cfg["texte"][k].format(**fields) for k in ("ueberschrift", "text", "unterschrift")}
 
     heading = t["ueberschrift"].strip().split("\n")
     font = fitted(p, "Lato-Black.ttf", 0.0745, max(heading, key=len), 0.86 * p.w)
@@ -457,18 +464,18 @@ def prodigi_artwork(outside: Image.Image, inside: Image.Image, p: Panel) -> Imag
     return out
 
 
-def render_shared(cfg: dict, p: Panel, dummy: bool = False) -> list[Image.Image]:
-    """Panels 1-3, identical for every recipient."""
+def render_inner(cfg: dict, p: Panel, person: dict, dummy: bool = False) -> list[Image.Image]:
+    """Panels 1-3; only the text changes per recipient."""
     if not dummy and (errors := check_photos(cfg)):
         raise SystemExit("\n".join(["Images missing (use --platzhalter for a layout test):", *errors]))
-    return [panel_front(cfg, p, dummy), panel_collage(cfg, p, dummy), panel_text(cfg, p)]
+    return [panel_front(cfg, p, dummy), panel_collage(cfg, p, dummy), panel_text(cfg, p, person)]
 
 
-def save_card(shared: list[Image.Image], back: Image.Image, p: Panel, out: Path, flip_inside: bool = False) -> None:
+def save_card(inner: list[Image.Image], back: Image.Image, p: Panel, out: Path, flip_inside: bool = False) -> None:
     from PIL import ImageCms
 
     out.mkdir(parents=True, exist_ok=True)
-    front, collage, text = shared
+    front, collage, text = inner
     icc = bytearray(ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes())
     icc[24:36] = bytes(12)  # drop the creation time so that an unchanged card gives an identical file
     opts = dict(quality=95, subsampling=0, dpi=(DPI, DPI), icc_profile=bytes(icc))
@@ -500,6 +507,7 @@ def main() -> None:
     ap.add_argument("--config", default="klappkarte.toml")
     ap.add_argument("--name", default="Wilhelm Tell")
     ap.add_argument("--address", default="Bundesplatz 2, 3000 Bern, Schweiz")
+    ap.add_argument("--anrede", help="salutation in the text, e.g. \"Lieber Wilhelm\"")
     ap.add_argument("--gruss", help="own headline on the map panel")
     ap.add_argument("--size", choices=sorted(SIZES), default="7x5", help="closed card size (default: 7x5 inch)")
     ap.add_argument("--bleed", type=float, default=4.0, help="bleed in mm (default 4)")
@@ -513,16 +521,16 @@ def main() -> None:
 
     cfg = load_config(a.config)
     p = Panel(*SIZES[a.size], a.bleed)
-    shared = render_shared(cfg, p, a.platzhalter)
     parts = [s.strip() for s in a.address.split(",")]
     place = parts[1] if len(parts) > 1 else ""
     person = {
         "name": a.name, "vorname": a.name.split()[0], "nachname": " ".join(a.name.split()[1:]),
-        "strasse": parts[0], "ort": " ".join(t for t in place.split() if not t.isdigit()), "gruss": a.gruss,
+        "strasse": parts[0], "ort": " ".join(t for t in place.split() if not t.isdigit()), "gruss": a.gruss, "anrede": a.anrede,
     }
+    inner = render_inner(cfg, p, person, a.platzhalter)
     back = panel_back(cfg, p, person, ox.geocode(a.address), a.radius)
     out = HERE / a.out
-    save_card(shared, back, p, out, a.innen_drehen)
+    save_card(inner, back, p, out, a.innen_drehen)
     print(f"Done: {out}")
 
 

@@ -19,7 +19,8 @@ Examples:
 
 CSV format (semicolon or comma separated, UTF-8):
     Required columns: vorname;nachname;strasse;plz;ort
-    Optional columns: land (default: Schweiz), staat (US state, e.g. TX), gruss, wunsch, radius
+    Optional columns: land (default: Schweiz), staat (US state, e.g. TX), gruss, wunsch, radius,
+                      anrede (klappkarte: salutation in the text, e.g. "Liebe Heidi")
 
 Output:
     folded format: <out>/<Vorname>_<Nachname>/{vorderseite,innenseite}.{jpg,png}, vorschau.png
@@ -216,7 +217,7 @@ def render_klappkarte(
     flip_inside: bool,
     dummy: bool,
 ) -> str:
-    """Family photo card: shared panels 1-3 from the TOML config + personal map on the back."""
+    """Family photo card: panels 1-3 from the TOML config, personal salutation, map on the back."""
     import klappkarte as kk
 
     folder = Path(out_root) / recipient_folder_name(row)
@@ -231,7 +232,7 @@ def render_klappkarte(
     panel = kk.Panel(*kk.SIZES[size], bleed)
     person = {**row, "strasse": street, "name": f"{row['vorname']} {row['nachname']}"}
     back = kk.panel_back(cfg, panel, person, latlon, float(row.get("radius") or radius))
-    kk.save_card(kk.render_shared(cfg, panel, dummy), back, panel, folder, flip_inside)
+    kk.save_card(kk.render_inner(cfg, panel, person, dummy), back, panel, folder, flip_inside)
     return f"done  {folder.name}  ({latlon[0]:.5f}, {latlon[1]:.5f})"
 
 
@@ -314,7 +315,7 @@ def main() -> None:
             _, addr = build_address(r, default_country=a.country)
             folder = recipient_folder_name(r)
             full_name = f"{r['vorname']} {r['nachname']}"
-            print(f"  - {full_name:<20} -> {folder:<20} ({addr})")
+            print(f"  - {full_name:<20} -> {folder:<20} ({addr}) | {r.get('anrede') or 'no anrede, uses the general one'}")
         return
 
     klapp = None

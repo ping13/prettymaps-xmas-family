@@ -15,7 +15,7 @@ ueberschrift = """
 Frohe Weihnachten und
 einen guten Rutsch ins Jahr {folgejahr}!"""
 text = """
-Liebe Familie und Freunde,
+{anrede},
 
 was für ein Jahr! Wir sind gesegelt, haben Berge bestiegen, viel zu viel Pizza
 gegessen und sind trotz Sommerhitze nicht geschmolzen.
